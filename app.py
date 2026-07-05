@@ -599,38 +599,4 @@ with col_charts:
     
     st.plotly_chart(fig_comp, use_container_width=True)
     
-    # Gráfica 2: Velocímetro / Gauge del flujo volumétrico Q
-    max_g_range = max(0.005, Q * 1.5)
-    
-    fig_gauge = go.Figure(go.Indicator(
-        mode="gauge+number",
-        value=Q,
-        domain={'x': [0, 1], 'y': [0, 1]},
-        number={'valueformat': ".6f", 'suffix': " m³/s"},
-        gauge={
-            'axis': {'range': [0, max_g_range], 'tickwidth': 1, 'tickcolor': "#475569", 'tickformat': ".5f"},
-            'bar': {'color': "#1D4ED8", 'thickness': 0.25}, # thickness para Plotly 6 compatible, evita error width
-            'bgcolor': "white",
-            'borderwidth': 1.5,
-            'bordercolor': "#94A3B8",
-            'steps': [
-                {'range': [0, 0.0008], 'color': 'rgba(16, 185, 129, 0.12)'},
-                {'range': [0.0008, 0.0025], 'color': 'rgba(245, 158, 11, 0.12)'},
-                {'range': [0.0025, max_g_range], 'color': 'rgba(239, 68, 68, 0.12)'}
-            ],
-            'threshold': {
-                'line': {'color': "red", 'width': 3.5},
-                'thickness': 0.75,
-                'value': Q
-            }
-        }
-    ))
-    
-    fig_gauge.update_layout(
-        height=260,
-        margin=dict(l=20, r=20, t=40, b=10),
-        paper_bgcolor="rgba(0,0,0,0)",
-        title=dict(text="<b>Tacómetro de Caudal (Q)</b>", font=dict(size=14, color="#1E3A8A", family="Outfit"), x=0.5, y=0.9)
-    )
-    
-    st.plotly_chart(fig_gauge, use_container_width=True)
+

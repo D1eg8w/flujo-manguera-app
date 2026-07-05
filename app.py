@@ -125,26 +125,15 @@ WATER_TEMP_MAP = {row[0]: row[1] for row in WATER_DATA}
 DEFAULT_TEMP_C  = 20
 DEFAULT_DENSITY = WATER_TEMP_MAP[DEFAULT_TEMP_C]
 
-def get_density_from_temp(temp_c: int) -> float:
-    """Retorna la densidad real del agua para la temperatura dada (solo valores tabla)."""
-    return WATER_TEMP_MAP.get(temp_c, WATER_TEMP_MAP[DEFAULT_TEMP_C])
+def get_density_from_temp(temp_c: float) -> float:
+    """Interpola linealmente la densidad del agua para cualquier temperatura entre 0 y 100°C."""
+    return float(np.interp(temp_c, WATER_TEMPS, WATER_DENS))
 
-def get_closest_row_by_density(density_val: float):
-    """Retorna la fila (temp, density) más cercana al valor de densidad ingresado."""
-    return min(WATER_DATA, key=lambda row: abs(row[1] - density_val))
-
-# Callbacks de sincronización
+# Callback de sincronización
 def on_temp_change():
-    """Al cambiar la temperatura, actualiza la densidad automáticamente."""
+    """Al cambiar la temperatura, actualiza la densidad automáticamente por interpolación."""
     new_temp = st.session_state['temp_c_widget']
-    st.session_state['density_synced'] = WATER_TEMP_MAP[new_temp]
-
-def on_density_change():
-    """Al cambiar la densidad, actualiza la temperatura al valor más cercano."""
-    new_density = st.session_state['density_input']
-    closest_temp, closest_density = get_closest_row_by_density(new_density)
-    st.session_state['temp_c_widget']   = closest_temp
-    st.session_state['density_synced']  = closest_density
+    st.session_state['density_synced'] = get_density_from_temp(new_temp)
 
 # ----------------- Funciones de Restablecimiento -----------------
 def reset_to_defaults():
@@ -153,8 +142,8 @@ def reset_to_defaults():
     st.session_state.time_sec       = DEFAULT_TIME_SEC
     st.session_state.temp_c_widget  = DEFAULT_TEMP_C
     st.session_state.density_synced = DEFAULT_DENSITY
-    st.session_state.density_input  = DEFAULT_DENSITY
     st.session_state.gravity        = DEFAULT_GRAVITY
+    st.session_state.use_std_gravity = True
 
 # Inicializar sesión
 if 'vol_gal' not in st.session_state:
@@ -163,7 +152,8 @@ if 'vol_gal' not in st.session_state:
 if 'temp_c_widget' not in st.session_state:
     st.session_state.temp_c_widget  = DEFAULT_TEMP_C
     st.session_state.density_synced = DEFAULT_DENSITY
-    st.session_state.density_input  = DEFAULT_DENSITY
+if 'use_std_gravity' not in st.session_state:
+    st.session_state.use_std_gravity = True
 
 # --- SIDEBAR: Parámetros del Problema ---
 with st.sidebar:
@@ -202,44 +192,56 @@ with st.sidebar:
         )
         
     st.markdown("**🌡️ Temperatura del agua**")
-    temp_c = st.select_slider(
+    temp_c = st.slider(
         "Temperatura (°C)",
-        options=WATER_TEMPS,
+        min_value=0,
+        max_value=100,
         value=st.session_state.temp_c_widget,
+        step=1,
         key='temp_c_widget',
         on_change=on_temp_change,
         label_visibility='collapsed'
     )
-    # Densidad sincronizada (solo lectura vía metric)
-    density = st.session_state.density_synced
+    # Densidad interpolada (solo lectura)
+    density = get_density_from_temp(temp_c)
+    st.session_state.density_synced = density
     st.markdown(
-        f"<div style='background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:10px;padding:0.6rem 1rem;margin-bottom:0.7rem;'>"
-        f"<span style='font-size:0.75rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.05em;'>Densidad del agua (kg/m³)</span><br>"
-        f"<span style='font-size:1.5rem;font-weight:700;color:#1E3A8A;'>{density:.2f}</span><span style='font-size:0.85rem;color:#475569;'> kg/m³</span><br>"
-        f"<span style='font-size:0.72rem;color:#64748B;'>⟵ Se actualiza con la temperatura</span>"
+        f"<div style='background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:10px;"
+        f"padding:0.6rem 1rem;margin-bottom:0.8rem;'>"
+        f"<span style='font-size:0.75rem;font-weight:600;color:#475569;text-transform:uppercase;"
+        f"letter-spacing:0.05em;'>Densidad del agua (kg/m³)</span><br>"
+        f"<span style='font-size:1.5rem;font-weight:700;color:#1E3A8A;'>{density:.2f}</span>"
+        f"<span style='font-size:0.85rem;color:#475569;'> kg/m³</span><br>"
+        f"<span style='font-size:0.72rem;color:#64748B;'> Interpolación lineal — tabla IAPWS</span>"
         f"</div>",
         unsafe_allow_html=True
     )
-    st.markdown("**✏️ O escribe una densidad para encontrar la temperatura más cercana:**")
-    density_input_val = st.number_input(
-        "Densidad (kg/m³)",
-        min_value=900.0,
-        max_value=1010.0,
-        value=float(st.session_state.density_synced),
-        step=0.1,
-        format="%.2f",
-        key='density_input',
-        on_change=on_density_change,
-        label_visibility='collapsed'
+
+    # ---- Gravedad ----
+    st.markdown("**⚡ Gravedad**")
+    use_std = st.checkbox(
+        "Usar gravedad estándar (9.81 m/s²)",
+        value=st.session_state.use_std_gravity,
+        key='use_std_gravity'
     )
-    
-    gravity = st.number_input(
-        "Gravedad (m/s²)",
-        min_value=-5.0,
-        value=st.session_state.gravity,
-        step=0.1,
-        key='gravity'
-    )
+    if use_std:
+        gravity = 9.81
+        st.session_state.gravity = 9.81
+        st.markdown(
+            "<div style='font-size:0.78rem;color:#475569;margin-bottom:0.4rem;'>"
+            "🌍 Valor estándar en la Tierra — campo bloqueado</div>",
+            unsafe_allow_html=True
+        )
+    else:
+        gravity = st.number_input(
+            "Gravedad (m/s²)",
+            min_value=0.01,
+            max_value=30.0,
+            value=float(st.session_state.gravity),
+            step=0.01,
+            format="%.2f",
+            key='gravity'
+        )
     
     st.markdown("---")
     if st.sidebar.button("🔄 Restaurar Valores Originales", use_container_width=True, on_click=reset_to_defaults):
@@ -255,14 +257,16 @@ if tot_seconds <= 0:
     errors.append("El tiempo total de llenado debe ser estrictamente mayor que cero (minutos y segundos no pueden ser ambos cero).")
     validation_passed = False
 
-if vol_gal < 0:
-    errors.append("El volumen en galones no puede ser negativo.")
+if vol_gal <= 0:
+    errors.append("El volumen en galones debe ser un valor positivo mayor que cero.")
     validation_passed = False
 
-# temp_c y density siempre vienen de WATER_DATA, no se validan rangos aquí
+if not (0 <= temp_c <= 100):
+    errors.append("La temperatura del agua debe estar entre 0 °C y 100 °C.")
+    validation_passed = False
 
-if gravity < 0:
-    errors.append("La gravedad no puede ser una constante física negativa.")
+if gravity <= 0:
+    errors.append("La gravedad debe ser un valor positivo mayor que cero.")
     validation_passed = False
 
 # ----------------- UI Principal -----------------

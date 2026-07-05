@@ -102,22 +102,68 @@ st.markdown("""
 DEFAULT_VOL_GAL = 55.0
 DEFAULT_TIME_MIN = 2
 DEFAULT_TIME_SEC = 37
-DEFAULT_TEMP_C = 20.0
-DEFAULT_DENSITY = 998.0
 DEFAULT_GRAVITY = 9.81
+
+# Tabla de densidad del agua según temperatura (valores reales IAPWS)
+WATER_DATA = [
+    (0,   999.84),
+    (4,   1000.00),
+    (10,  999.70),
+    (20,  998.20),
+    (30,  995.70),
+    (40,  992.20),
+    (50,  988.10),
+    (60,  983.20),
+    (70,  977.80),
+    (80,  971.80),
+    (90,  965.30),
+    (100, 958.40),
+]
+WATER_TEMPS    = [row[0] for row in WATER_DATA]
+WATER_DENS     = [row[1] for row in WATER_DATA]
+WATER_TEMP_MAP = {row[0]: row[1] for row in WATER_DATA}
+DEFAULT_TEMP_C  = 20
+DEFAULT_DENSITY = WATER_TEMP_MAP[DEFAULT_TEMP_C]
+
+def get_density_from_temp(temp_c: int) -> float:
+    """Retorna la densidad real del agua para la temperatura dada (solo valores tabla)."""
+    return WATER_TEMP_MAP.get(temp_c, WATER_TEMP_MAP[DEFAULT_TEMP_C])
+
+def get_closest_row_by_density(density_val: float):
+    """Retorna la fila (temp, density) más cercana al valor de densidad ingresado."""
+    return min(WATER_DATA, key=lambda row: abs(row[1] - density_val))
+
+# Callbacks de sincronización
+def on_temp_change():
+    """Al cambiar la temperatura, actualiza la densidad automáticamente."""
+    new_temp = st.session_state['temp_c_widget']
+    st.session_state['density_synced'] = WATER_TEMP_MAP[new_temp]
+
+def on_density_change():
+    """Al cambiar la densidad, actualiza la temperatura al valor más cercano."""
+    new_density = st.session_state['density_input']
+    closest_temp, closest_density = get_closest_row_by_density(new_density)
+    st.session_state['temp_c_widget']   = closest_temp
+    st.session_state['density_synced']  = closest_density
 
 # ----------------- Funciones de Restablecimiento -----------------
 def reset_to_defaults():
-    st.session_state.vol_gal = DEFAULT_VOL_GAL
-    st.session_state.time_min = DEFAULT_TIME_MIN
-    st.session_state.time_sec = DEFAULT_TIME_SEC
-    st.session_state.temp_c = DEFAULT_TEMP_C
-    st.session_state.density = DEFAULT_DENSITY
-    st.session_state.gravity = DEFAULT_GRAVITY
+    st.session_state.vol_gal        = DEFAULT_VOL_GAL
+    st.session_state.time_min       = DEFAULT_TIME_MIN
+    st.session_state.time_sec       = DEFAULT_TIME_SEC
+    st.session_state.temp_c_widget  = DEFAULT_TEMP_C
+    st.session_state.density_synced = DEFAULT_DENSITY
+    st.session_state.density_input  = DEFAULT_DENSITY
+    st.session_state.gravity        = DEFAULT_GRAVITY
 
 # Inicializar sesión
 if 'vol_gal' not in st.session_state:
     reset_to_defaults()
+# Garantizar claves de sincronización
+if 'temp_c_widget' not in st.session_state:
+    st.session_state.temp_c_widget  = DEFAULT_TEMP_C
+    st.session_state.density_synced = DEFAULT_DENSITY
+    st.session_state.density_input  = DEFAULT_DENSITY
 
 # --- SIDEBAR: Parámetros del Problema ---
 with st.sidebar:
@@ -155,19 +201,36 @@ with st.sidebar:
             key='time_sec'
         )
         
-    temp_c = st.number_input(
-        "Temperatura del agua (°C)",
-        value=st.session_state.temp_c,
-        step=1.0,
-        key='temp_c'
+    st.markdown("**🌡️ Temperatura del agua**")
+    temp_c = st.select_slider(
+        "Temperatura (°C)",
+        options=WATER_TEMPS,
+        value=st.session_state.temp_c_widget,
+        key='temp_c_widget',
+        on_change=on_temp_change,
+        label_visibility='collapsed'
     )
-    
-    density = st.number_input(
-        "Densidad de agua (kg/m³)",
-        min_value=-100.0,
-        value=st.session_state.density,
-        step=5.0,
-        key='density'
+    # Densidad sincronizada (solo lectura vía metric)
+    density = st.session_state.density_synced
+    st.markdown(
+        f"<div style='background:#EFF6FF;border:1.5px solid #3B82F6;border-radius:10px;padding:0.6rem 1rem;margin-bottom:0.7rem;'>"
+        f"<span style='font-size:0.75rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.05em;'>Densidad del agua (kg/m³)</span><br>"
+        f"<span style='font-size:1.5rem;font-weight:700;color:#1E3A8A;'>{density:.2f}</span><span style='font-size:0.85rem;color:#475569;'> kg/m³</span><br>"
+        f"<span style='font-size:0.72rem;color:#64748B;'>⟵ Se actualiza con la temperatura</span>"
+        f"</div>",
+        unsafe_allow_html=True
+    )
+    st.markdown("**✏️ O escribe una densidad para encontrar la temperatura más cercana:**")
+    density_input_val = st.number_input(
+        "Densidad (kg/m³)",
+        min_value=900.0,
+        max_value=1010.0,
+        value=float(st.session_state.density_synced),
+        step=0.1,
+        format="%.2f",
+        key='density_input',
+        on_change=on_density_change,
+        label_visibility='collapsed'
     )
     
     gravity = st.number_input(
@@ -196,13 +259,7 @@ if vol_gal < 0:
     errors.append("El volumen en galones no puede ser negativo.")
     validation_passed = False
 
-if temp_c < 0.0 or temp_c > 100.0:
-    errors.append("Temperatura del agua absurda. Para estar en fase líquida estándar, debe estar en el rango de 0°C a 100°C.")
-    validation_passed = False
-
-if density <= 0:
-    errors.append("La densidad del agua debe ser un valor positivo y mayor que cero.")
-    validation_passed = False
+# temp_c y density siempre vienen de WATER_DATA, no se validan rangos aquí
 
 if gravity < 0:
     errors.append("La gravedad no puede ser una constante física negativa.")
@@ -598,5 +655,86 @@ with col_charts:
     fig_comp.update_yaxes(gridcolor="#E2E8F0")
     
     st.plotly_chart(fig_comp, use_container_width=True)
-    
 
+# --- SECCIÓN DIDÁCTICA: ¿Por qué cambia la densidad? ---
+st.markdown("---")
+st.markdown("### 🧪 ¿Por qué cambia la densidad del agua?")
+
+col_text, col_chart = st.columns([1, 1.4])
+
+with col_text:
+    st.markdown(
+        f"""
+        <div style='background:linear-gradient(135deg,#EFF6FF 0%,#DBEAFE 100%);
+                    border:1.5px solid #3B82F6;border-radius:14px;padding:1.2rem;
+                    margin-bottom:0.8rem;'>
+            <div style='font-size:0.8rem;font-weight:700;color:#1E3A8A;
+                        text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.5rem;'>
+                💡 Explicación física
+            </div>
+            <p style='color:#1E3A8A;font-size:0.97rem;margin:0;line-height:1.6;'>
+                La densidad del agua <strong>disminuye cuando aumenta la temperatura</strong>
+                porque las moléculas se separan ligeramente al calentarse. Por ello, aunque
+                el flujo volumétrico permanezca igual, el <strong>flujo de peso disminuye</strong>.
+            </p>
+        </div>
+        <div style='background:#F0FDF4;border:1.5px solid #22C55E;border-radius:12px;
+                    padding:0.8rem 1rem;margin-bottom:0.5rem;'>
+            <span style='font-size:0.78rem;font-weight:600;color:#15803D;
+                         text-transform:uppercase;letter-spacing:0.04em;'>Estado Actual</span><br>
+            <span style='font-size:1.1rem;font-weight:700;color:#166534;'>
+                🌡️ T = {temp_c} °C &nbsp;→&nbsp; ρ = {density:.2f} kg/m³
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+with col_chart:
+    fig_dens = go.Figure()
+    # Línea de densidad vs temperatura
+    fig_dens.add_trace(go.Scatter(
+        x=WATER_TEMPS, y=WATER_DENS,
+        mode='lines+markers',
+        line=dict(color='#3B82F6', width=3),
+        marker=dict(size=7, color='#3B82F6', symbol='circle'),
+        name='Densidad del agua',
+        hovertemplate='T = %{x} °C<br>ρ = %{y:.2f} kg/m³<extra></extra>'
+    ))
+    # Punto indicador de la temperatura seleccionada
+    fig_dens.add_trace(go.Scatter(
+        x=[temp_c], y=[density],
+        mode='markers+text',
+        marker=dict(size=16, color='#EF4444', symbol='circle',
+                    line=dict(color='#B91C1C', width=2)),
+        text=[f"  {density:.2f} kg/m³"],
+        textposition="middle right",
+        textfont=dict(size=12, color='#B91C1C', family='Outfit'),
+        name=f'{temp_c} °C seleccionado',
+        hovertemplate=f'Seleccionado: T = {temp_c} °C<br>ρ = {density:.2f} kg/m³<extra></extra>'
+    ))
+    fig_dens.update_layout(
+        title=dict(
+            text="<b>Densidad del agua según temperatura</b>",
+            font=dict(size=14, color="#1E3A8A", family="Outfit"),
+            x=0.5
+        ),
+        xaxis=dict(
+            title="Temperatura (°C)",
+            tickvals=WATER_TEMPS,
+            gridcolor="#E2E8F0",
+            zeroline=False
+        ),
+        yaxis=dict(
+            title="Densidad (kg/m³)",
+            gridcolor="#E2E8F0",
+            zeroline=False,
+            range=[950, 1005]
+        ),
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        height=300,
+        margin=dict(l=20, r=20, t=50, b=40),
+        showlegend=False
+    )
+    st.plotly_chart(fig_dens, use_container_width=True)

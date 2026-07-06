@@ -218,7 +218,7 @@ with st.sidebar:
     )
 
     # ---- Gravedad ----
-    st.markdown("** Gravedad**")
+    st.markdown(" Gravedad ")
     use_std = st.checkbox(
         "Usar gravedad estándar (9.81 m/s²)",
         value=st.session_state.use_std_gravity,
@@ -591,9 +591,9 @@ with col_charts:
     st.markdown("###  Gráficas y Análisis Estadístico")
     
     # Sección 6: Interpretación Didáctica Directa
-    st.markdown("####  Interpretación Didáctica")
+    st.markdown("####  Interpretación ")
     st.info(
-        f" **Lectura física:**\n\n"
+        
         f"- El **flujo volumétrico** indica que cada segundo atraviesan aproximadamente **{Q:.5f} m³** de agua por la manguera.\n\n"
         f"- El **flujo de peso** significa que cada segundo pasan aproximadamente **{W:.2f} N** de peso de agua."
     )

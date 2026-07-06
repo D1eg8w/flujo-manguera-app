@@ -218,7 +218,7 @@ with st.sidebar:
     )
 
     # ---- Gravedad ----
-    st.markdown("**⚡ Gravedad**")
+    st.markdown("** Gravedad**")
     use_std = st.checkbox(
         "Usar gravedad estándar (9.81 m/s²)",
         value=st.session_state.use_std_gravity,
@@ -304,7 +304,7 @@ m_dot = density * Q
 W = density * gravity * Q
 
 # --- SECCIÓN 3: Visualización del problema (Hose and Drum Vector Graphics) ---
-st.markdown("### 💧 Visualización Animada del Problema")
+st.markdown("###  Visualización Animada del Problema")
 
 def draw_fluid_problem(vol_gal, time_min, time_sec, water_level_ratio):
     # Dibuja usando figuras de Plotly
@@ -440,7 +440,7 @@ def draw_fluid_problem(vol_gal, time_min, time_sec, water_level_ratio):
     # 5. Anotaciones de Datos Dinámicos sobre el bidón
     fig.add_annotation(
         x=65, y=90,
-        text=f"⚖️ <b>Volumen:</b> {vol_gal:.1f} gal<br>⏳ <b>Tiempo:</b> {time_min} min {time_sec} s",
+        text=f" <b>Volumen:</b> {vol_gal:.1f} gal<br>⏳ <b>Tiempo:</b> {time_min} min {time_sec} s",
         showarrow=False,
         font=dict(size=14, color="#1E3A8A", family="Outfit"),
         align="center",
@@ -469,7 +469,7 @@ with col_ill:
     st.plotly_chart(fig_problem, use_container_width=True)
 
 with col_inf:
-    st.markdown("#### 💡 Exposición Académica")
+    st.markdown("#### Descripción del Funcionamiento ")
     st.write(
         "El diagrama dinámico representa un bidón recolectando agua desde una manguera de jardín. "
         "Al ajustar los controles en el panel lateral, el flujo y el agua vertida se adaptan de forma virtual."
@@ -490,7 +490,7 @@ with col_inf:
         )
 
 # --- SECCIÓN 5: Resultados en Tarjetas Grandes ---
-st.markdown("### 🏆 Resultados Clave")
+st.markdown("###  Resultados ")
 col_res1, col_res2, col_res3, col_res4, col_res5 = st.columns(5)
 
 # Crear diseño en tarjetas
@@ -546,7 +546,7 @@ col_calc, col_charts = st.columns([1, 1])
 
 # --- SECCIÓN 4: Procedimiento paso a paso ---
 with col_calc:
-    st.markdown("### 📝 Procedimiento de Solución Paso a Paso")
+    st.markdown("###  Procedimiento de Solución Paso a Paso")
     
     # Paso 1: Conversión de volumen
     st.markdown("<div class='step-box'>", unsafe_allow_html=True)
@@ -591,9 +591,9 @@ with col_charts:
     st.markdown("###  Gráficas y Análisis Estadístico")
     
     # Sección 6: Interpretación Didáctica Directa
-    st.markdown("#### 🔍 Interpretación Didáctica")
+    st.markdown("####  Interpretación Didáctica")
     st.info(
-        f"💬 **Lectura física:**\n\n"
+        f" **Lectura física:**\n\n"
         f"- El **flujo volumétrico** indica que cada segundo atraviesan aproximadamente **{Q:.5f} m³** de agua por la manguera.\n\n"
         f"- El **flujo de peso** significa que cada segundo pasan aproximadamente **{W:.2f} N** de peso de agua."
     )
@@ -662,7 +662,7 @@ with col_charts:
 
 # --- SECCIÓN DIDÁCTICA: ¿Por qué cambia la densidad? ---
 st.markdown("---")
-st.markdown("### 🧪 ¿Por qué cambia la densidad del agua?")
+st.markdown("###  ¿Por qué cambia la densidad del agua?")
 
 col_text, col_chart = st.columns([1, 1.4])
 
@@ -674,7 +674,7 @@ with col_text:
                     margin-bottom:0.8rem;'>
             <div style='font-size:0.8rem;font-weight:700;color:#1E3A8A;
                         text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.5rem;'>
-                💡 Explicación física
+                 Explicación física
             </div>
             <p style='color:#1E3A8A;font-size:0.97rem;margin:0;line-height:1.6;'>
                 La densidad del agua <strong>disminuye cuando aumenta la temperatura</strong>
